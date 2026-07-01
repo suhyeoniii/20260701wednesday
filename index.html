@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>수학 수업용 실시간 학생 돌림판</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome (아이콘) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Gowun Dodum', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .title-font {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 돌림판 회전 바늘 및 당첨 팝업 효과를 위한 스타일 */
+        @keyframes pop {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 눈가루(컨페티) 효과용 클래스 */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            border-radius: 50%;
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(105vh) rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-gray-800">
+
+    <!-- 헤더 -->
+    <header class="bg-indigo-600 text-white shadow-md p-4">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl md:text-3xl font-bold title-font tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-square-root-variable text-yellow-300"></i>
+                <span>재미있는 수학 시간! 실시간 돌림판</span>
+            </h1>
+            <div id="roleBadge" class="hidden px-3 py-1 bg-white text-indigo-600 rounded-full font-bold text-sm shadow-sm">
+                <!-- 역할 표시 -->
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-grow max-w-6xl w-full mx-auto p-4 flex flex-col justify-center">
+
+        <!-- [화면 0] 역할 선택 화면 -->
+        <div id="screenRoleSelect" class="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full mx-auto text-center animate-pop">
+            <h2 class="text-2xl font-bold mb-6 title-font text-indigo-900">역할을 선택해 주세요</h2>
+            <p class="text-gray-500 mb-8 text-sm leading-relaxed">
+                학생은 이름을 등록하고, 교사는 등록된 학생 명단으로 돌림판을 돌려 무작위 추첨을 진행합니다.
+            </p>
+            <div class="grid grid-cols-1 gap-4">
+                <button onclick="selectRole('teacher')" class="flex items-center justify-between p-5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white rounded-xl font-bold text-lg shadow-lg transform hover:-translate-y-1 transition-all">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-solid fa-chalkboard-user text-2xl text-yellow-300"></i>
+                        <span>선생님 (교사 모드)</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-indigo-200"></i>
+                </button>
+                <button onclick="selectRole('student')" class="flex items-center justify-between p-5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-bold text-lg shadow-lg transform hover:-translate-y-1 transition-all">
+                    <span class="flex items-center gap-3">
+                        <i class="fa-solid fa-user-graduate text-2xl text-yellow-200"></i>
+                        <span>학생 (이름 등록 모드)</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-emerald-200"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- [화면 1] 학생 이름 등록 화면 -->
+        <div id="screenStudent" class="hidden bg-white rounded-2xl shadow-xl p-6 max-w-md w-full mx-auto animate-pop">
+            <div class="flex items-center justify-between mb-6 border-b pb-4">
+                <h2 class="text-xl font-bold text-emerald-800 title-font flex items-center gap-2">
+                    <i class="fa-solid fa-user-pen"></i> 학생 이름 등록
+                </h2>
+                <button onclick="resetRole()" class="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+                    <i class="fa-solid fa-arrow-rotate-left"></i> 처음으로
+                </button>
+            </div>
+
+            <!-- 이름 입력 폼 -->
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">실제 이름을 입력하세요 (중복 불가)</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="studentNameInput" placeholder="예: 김민수" maxlength="10" 
+                               class="flex-grow p-3 border-2 border-emerald-300 rounded-xl focus:outline-none focus:border-emerald-500 font-semibold text-lg">
+                        <button onclick="registerStudent()" class="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition-all">
+                            등록
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 실시간 등록 현황 간이 표시 -->
+                <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-100">
+                    <h3 class="text-xs font-bold text-emerald-700 mb-2 uppercase tracking-wider flex items-center justify-between">
+                        <span>현재 대기방 등록 현황</span>
+                        <span id="registeredCountBadge" class="bg-emerald-200 text-emerald-800 px-2 py-0.5 rounded-full text-2xs font-bold">0명</span>
+                    </h3>
+                    <div id="studentBriefList" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                        <!-- 실시간 등록 명단 동적 생성 -->
+                        <p class="text-xs text-gray-400 py-4 text-center w-full">등록된 학생이 아직 없습니다.</p>
+                    </div>
+                </div>
+
+                <div class="text-2xs text-gray-400 text-center leading-relaxed">
+                    선생님이 화면에서 여러분의 이름을 확인하고 돌림판에 올릴 것입니다. <br>이름을 등록하고 대기해 주세요!
+                </div>
+            </div>
+        </div>
+
+        <!-- [화면 2 & 3] 선생님 관리 및 돌림판 제어 화면 (교사 화면 통합형 대시보드) -->
+        <div id="screenTeacher" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 w-full max-w-6xl mx-auto">
+            
+            <!-- 왼쪽: 명단 선택 및 관리 (화면 2 영역, 5칸 차지) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl shadow-xl p-6 flex flex-col h-[650px]">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                    <div>
+                        <h2 class="text-xl font-bold text-indigo-900 title-font flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-indigo-600"></i> 학생 목록 선택
+                        </h2>
+                        <p class="text-xs text-gray-400 mt-1">돌림판에 포함할 학생을 체크해 주세요.</p>
+                    </div>
+                    <button onclick="resetRole()" class="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
+                        <i class="fa-solid fa-arrow-rotate-left"></i> 처음으로
+                    </button>
+                </div>
+
+                <!-- 직접 수동 추가 폼 (캔바 시트 대용 혹은 즉석 추가용) -->
+                <div class="mb-4">
+                    <div class="flex gap-2">
+                        <input type="text" id="teacherDirectInput" placeholder="직접 추가할 학생 이름" maxlength="10"
+                               class="flex-grow p-2 text-sm border-2 border-indigo-200 rounded-lg focus:outline-none focus:border-indigo-400">
+                        <button onclick="addStudentByTeacher()" class="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm rounded-lg transition-all">
+                            추가
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 다중 선택 제어 및 목록 요약 -->
+                <div class="flex items-center justify-between bg-indigo-50 p-3 rounded-xl mb-4 text-sm font-semibold">
+                    <label class="flex items-center gap-2 cursor-pointer text-indigo-950">
+                        <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" class="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                        <span>전체 선택 / 해제</span>
+                    </label>
+                    <div class="text-xs text-indigo-700">
+                        선택됨: <span id="checkedCount" class="font-bold text-base text-indigo-900">0</span> / <span id="totalCount" class="font-bold">0</span>명
+                    </div>
+                </div>
+
+                <!-- 학생 명단 체크박스 리스트 (실시간 연동) -->
+                <div id="studentCheckboxList" class="flex-grow overflow-y-auto pr-1 space-y-2 mb-4">
+                    <!-- 학생 목록이 실시간으로 동적 렌더링 됩니다. -->
+                    <div class="text-center py-12 text-gray-400">
+                        <i class="fa-solid fa-users-viewfinder text-4xl mb-3 text-gray-300"></i>
+                        <p class="text-sm">실시간 대기 중인 학생이 없습니다.</p>
+                        <p class="text-2xs text-gray-400 mt-1">학생들에게 주소로 접속해 이름을 등록해달라고 해주세요.</p>
+                    </div>
+                </div>
+
+                <!-- 명단 전체 초기화 버튼 -->
+                <button onclick="clearAllStudents()" class="w-full py-2 bg-red-50 text-red-600 hover:bg-red-100 font-bold text-xs rounded-xl border border-red-200 transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-trash-can"></i> 전체 학생 명단 비우기
+                </button>
+            </div>
+
+            <!-- 오른쪽: 돌림판 화면 (화면 3 영역, 7칸 차지) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-xl p-6 flex flex-col items-center justify-center min-h-[500px] lg:h-[650px] relative">
+                
+                <h2 class="text-xl font-bold text-indigo-900 title-font mb-6 flex items-center gap-2 self-start w-full border-b pb-3 border-gray-100">
+                    <i class="fa-solid fa-dharmachakra text-indigo-600 animate-spin-slow"></i> 행운의 돌림판
+                </h2>
+
+                <!-- 돌림판 영역 컨테이너 -->
+                <div class="relative flex-grow flex flex-col items-center justify-center w-full">
+                    
+                    <!-- 회전 바늘 (상단 포인터) -->
+                    <div class="absolute top-2 left-1/2 transform -translate-x-1/2 z-20">
+                        <div class="w-0 h-0 border-l-[18px] border-l-transparent border-r-[18px] border-r-transparent border-t-[36px] border-t-red-600 drop-shadow-md"></div>
+                        <div class="w-2 h-2 bg-white rounded-full absolute -top-4 left-1/2 transform -translate-x-1/2 shadow-inner"></div>
+                    </div>
+
+                    <!-- Canvas 돌림판 판때기 -->
+                    <div class="relative bg-gray-50 p-4 rounded-full shadow-inner border border-gray-100">
+                        <canvas id="rouletteCanvas" width="380" height="380" class="rounded-full max-w-full h-auto"></canvas>
+                        
+                        <!-- 중앙 고정 중심축 (디자인 요소) -->
+                        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-10 h-10 bg-white rounded-full shadow-md border-4 border-indigo-500 z-10 flex items-center justify-center">
+                            <div class="w-3 h-3 bg-indigo-800 rounded-full"></div>
+                        </div>
+                    </div>
+
+                    <!-- 작동 제어 영역 -->
+                    <div class="mt-8 w-full max-w-xs flex flex-col items-center gap-2">
+                        <button id="spinBtn" onclick="spinRoulette()" disabled 
+                                class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold text-xl rounded-2xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 disabled:transform-none transition-all duration-150 flex items-center justify-center gap-3">
+                            <i class="fa-solid fa-play"></i>
+                            <span>돌림판 돌리기</span>
+                        </button>
+                        <p id="spinWarning" class="text-xs text-red-500 font-bold h-4">선택된 인원이 없어 돌릴 수 없습니다.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- 당첨자 대형 모달 레이어 (축하 모달) -->
+    <div id="winnerModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <!-- 컨페티 캔버스 효과용 빈 컨테이너 -->
+        <div id="confettiContainer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+        
+        <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full text-center relative border-4 border-yellow-400 animate-pop">
+            <!-- 리본 및 칭찬 스티커 장식 -->
+            <div class="absolute -top-12 left-1/2 transform -translate-x-1/2 text-6xl text-yellow-400 drop-shadow-md">
+                👑
+            </div>
+            
+            <h3 class="text-gray-500 text-sm font-bold uppercase tracking-wider mb-2 mt-2">오늘의 행운아!</h3>
+            <div class="my-6">
+                <!-- 당첨자 이름 출력 공간 -->
+                <span id="winnerNameDisplay" class="text-5xl md:text-6xl font-black title-font text-indigo-900 bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent px-4 py-2">
+                    김민수
+                </span>
+            </div>
+            
+            <p class="text-gray-600 text-sm mb-6 leading-relaxed">
+                🎉 축하합니다! 당첨된 학생은 나와서 수학 문제를 해결해 보아요! 🎉
+            </p>
+            
+            <button onclick="closeWinnerModal()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all">
+                확인 (돌림판으로 돌아가기)
+            </button>
+        </div>
+    </div>
+
+    <!-- 알림 메시지 토스트 (UI 전용) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- 푸터 -->
+    <footer class="bg-gray-100 border-t py-4 mt-8">
+        <div class="max-w-6xl mx-auto px-4 text-center text-xs text-gray-500 flex flex-col md:flex-row justify-between items-center gap-2">
+            <span>&copy; 수학수업용 실시간 돌림판 도구 - 교실 연동 시스템</span>
+            <span class="flex items-center gap-1">
+                <i class="fa-solid fa-circle text-emerald-500 animate-pulse"></i> 
+                <span>실시간 데이터베이스 연결 대기 중</span>
+            </span>
+        </div>
+    </footer>
+
+    <!-- Firebase SDK 및 앱 코드 -->
+    <script type="module">
+        // Firebase 기능 임포트
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc, deleteDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 전역 환경 설정값 확인 및 셋업
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'math-roulette-default';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : {
+                apiKey: "",
+                authDomain: "mock-auth-domain.firebaseapp.com",
+                projectId: "mock-project-id",
+                storageBucket: "mock-storage-bucket.appspot.com",
+                messagingSenderId: "mock-sender-id",
+                appId: "mock-app-id"
+              };
+
+        // Firebase 초기화
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // 로컬 상태 관리 변수들
+        let currentUser = null;
+        let myRole = null; // 'teacher' | 'student'
+        let studentsList = []; // 전체 등록된 학생 명단
+        let selectedStudentIds = []; // 교사가 선택한 학생들의 ID 리스트
+
+        // 돌림판 Canvas 제어 변수들
+        const canvas = document.getElementById('rouletteCanvas');
+        const ctx = canvas.getContext('2d');
+        let currentAngle = 0; // 현재 회전각도 (라디안)
+        let isSpinning = false;
+        let spinSpeed = 0;
+        let spinAngleStart = 0;
+        let animationFrameId = null;
+
+        // 다채로운 돌림판 섹터 색상 배정 배열
+        const sectionColors = [
+            '#FF6B6B', '#4D96FF', '#6BCB77', '#FFD93D', 
+            '#9B5DE5', '#F15BB5', '#00BBF9', '#00F5D4',
+            '#FF9F1C', '#E71D36', '#2EC4B6', '#FF85A1'
+        ];
+
+        // ----------------------------------------------------
+        // 인증 절차 시작 (RULE 3 준수)
+        // ----------------------------------------------------
+        async function authenticate() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.error("Firebase Auth Error:", err);
+                showToast("데이터베이스 인증 과정에 문제가 발생했습니다.", "error");
+            }
+        }
+
+        // 인증 상태 모니터링
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                // 인증 후 실시간 데이터 수신 대기 시작
+                initRealtimeSync();
+            } else {
+                currentUser = null;
+            }
+        });
+
+        // 초기 구동
+        authenticate();
+
+        // ----------------------------------------------------
+        // 실시간 데이터 동기화 (Firestore)
+        // ----------------------------------------------------
+        // RULE 1: STRICT PATH 사용
+        // 공용 데이터 구조 저장소 지정: /artifacts/{appId}/public/data/classroomState/state
+        // 세그먼트 수 규칙을 준수하기 위해 'state' 문서 ID를 명시적으로 끝에 추가하여 짝수(6개) 구조로 통일했습니다.
+        function getDocumentRef() {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'classroomState', 'state');
+        }
+
+        function initRealtimeSync() {
+            const docRef = getDocumentRef();
+            
+            // 데이터베이스 리스너 장착 (onSnapshot) - 에러 콜백 필수 포함
+            onSnapshot(docRef, (snapshot) => {
+                if (snapshot.exists()) {
+                    const data = snapshot.data();
+                    studentsList = data.students || [];
+                    selectedStudentIds = data.selectedIds || [];
+                } else {
+                    // 도큐먼트가 없을 경우 초기 구조 생성
+                    studentsList = [];
+                    selectedStudentIds = [];
+                    setDoc(docRef, { students: [], selectedIds: [] });
+                }
+
+                // 동기화된 데이터를 화면 UI에 투영
+                updateStudentListUI();
+                drawRoulette();
+            }, (error) => {
+                console.error("Firestore sync error:", error);
+                showToast("실시간 데이터를 불러오는데 실패했습니다.", "error");
+            });
+        }
+
+        // ----------------------------------------------------
+        // [비즈니스 로직 및 화면 전환]
+        // ----------------------------------------------------
+        window.selectRole = function(role) {
+            myRole = role;
+            
+            // UI 변경
+            document.getElementById('screenRoleSelect').classList.add('hidden');
+            const badge = document.getElementById('roleBadge');
+            badge.classList.remove('hidden');
+
+            if (role === 'teacher') {
+                document.getElementById('screenTeacher').classList.remove('hidden');
+                badge.innerHTML = `<i class="fa-solid fa-chalkboard-user"></i> 선생님 모드`;
+                badge.className = "px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full font-bold text-sm shadow-sm";
+            } else {
+                document.getElementById('screenStudent').classList.remove('hidden');
+                badge.innerHTML = `<i class="fa-solid fa-user-graduate"></i> 학생 모드`;
+                badge.className = "px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full font-bold text-sm shadow-sm";
+            }
+            showToast(`${role === 'teacher' ? '교사' : '학생'} 모드로 변경되었습니다.`);
+        };
+
+        window.resetRole = function() {
+            myRole = null;
+            document.getElementById('screenTeacher').classList.add('hidden');
+            document.getElementById('screenStudent').classList.add('hidden');
+            document.getElementById('screenRoleSelect').classList.remove('hidden');
+            document.getElementById('roleBadge').classList.add('hidden');
+        };
+
+        // ----------------------------------------------------
+        // 학생 측 액션: 이름 등록 (중복 방지)
+        // ----------------------------------------------------
+        window.registerStudent = async function() {
+            const nameInput = document.getElementById('studentNameInput');
+            const rawName = nameInput.value.trim();
+
+            if (!rawName) {
+                showToast("이름을 제대로 입력해 주세요.", "warning");
+                return;
+            }
+
+            // 중복 검사
+            const isDuplicate = studentsList.some(s => s.name === rawName);
+            if (isDuplicate) {
+                showToast("이미 등록된 이름입니다. 구분을 위해 번호나 성을 덧붙여 주세요.", "warning");
+                return;
+            }
+
+            if (!currentUser) {
+                showToast("데이터베이스 서버 연결을 기다리는 중입니다.", "warning");
+                return;
+            }
+
+            // 고유 식별자 생성 및 저장 데이터 구축
+            const newStudent = {
+                id: crypto.randomUUID(),
+                name: rawName,
+                registeredAt: new Date().toISOString()
+            };
+
+            try {
+                const docRef = getDocumentRef();
+                // Firestore에 추가 진행
+                const updatedList = [...studentsList, newStudent];
+                // 기본적으로 새로 가입 시 교사 선택에 바로 올라가도록 처리
+                const updatedSelectedIds = [...selectedStudentIds, newStudent.id];
+                
+                await setDoc(docRef, { 
+                    students: updatedList,
+                    selectedIds: updatedSelectedIds
+                }, { merge: true });
+
+                showToast(`'${rawName}' 등록이 성공적으로 완료되었습니다!`, "success");
+                nameInput.value = "";
+            } catch (err) {
+                console.error("Student registration failed:", err);
+                showToast("이름 등록 중 데이터베이스 저장에 실패했습니다.", "error");
+            }
+        };
+
+        // ----------------------------------------------------
+        // 교사 측 액션: 즉석 수동 추가
+        // ----------------------------------------------------
+        window.addStudentByTeacher = async function() {
+            const nameInput = document.getElementById('teacherDirectInput');
+            const rawName = nameInput.value.trim();
+
+            if (!rawName) return;
+
+            const isDuplicate = studentsList.some(s => s.name === rawName);
+            if (isDuplicate) {
+                showToast("이미 등록된 이름이 있습니다.", "warning");
+                return;
+            }
+
+            const newStudent = {
+                id: crypto.randomUUID(),
+                name: rawName,
+                registeredAt: new Date().toISOString()
+            };
+
+            try {
+                const docRef = getDocumentRef();
+                const updatedList = [...studentsList, newStudent];
+                const updatedSelectedIds = [...selectedStudentIds, newStudent.id];
+                
+                await setDoc(docRef, { 
+                    students: updatedList,
+                    selectedIds: updatedSelectedIds
+                }, { merge: true });
+
+                nameInput.value = "";
+                showToast(`학생 '${rawName}'을 추가했습니다.`);
+            } catch (err) {
+                console.error(err);
+                showToast("이름 추가에 실패했습니다.", "error");
+            }
+        };
+
+        // 학생 개별 체크박스 상태 전환 이벤트
+        window.toggleStudentSelection = async function(studentId, checked) {
+            let updatedSelectedIds = [...selectedStudentIds];
+            if (checked) {
+                if (!updatedSelectedIds.includes(studentId)) {
+                    updatedSelectedIds.push(studentId);
+                }
+            } else {
+                updatedSelectedIds = updatedSelectedIds.filter(id => id !== studentId);
+            }
+
+            try {
+                await setDoc(getDocumentRef(), { selectedIds: updatedSelectedIds }, { merge: true });
+            } catch (err) {
+                console.error("Check change failed:", err);
+            }
+        };
+
+        // 전체 선택 / 해제 전환
+        window.toggleSelectAll = async function(masterCheckbox) {
+            let updatedSelectedIds = [];
+            if (masterCheckbox.checked) {
+                updatedSelectedIds = studentsList.map(s => s.id);
+            }
+
+            try {
+                await setDoc(getDocumentRef(), { selectedIds: updatedSelectedIds }, { merge: true });
+            } catch (err) {
+                console.error("Select all failed:", err);
+            }
+        };
+
+        // 명단 전체 삭제 비우기 (초기화)
+        window.clearAllStudents = async function() {
+            if (!confirm("정말로 학생 대기실의 모든 등록 명단을 제거하겠습니까?")) return;
+
+            try {
+                await setDoc(getDocumentRef(), { students: [], selectedIds: [] });
+                showToast("전체 등록 명단이 초기화되었습니다.", "info");
+            } catch (err) {
+                console.error("Clear dynamic list failed:", err);
+            }
+        };
+
+        // ----------------------------------------------------
+        // UI 실시간 렌더링 업데이트
+        // ----------------------------------------------------
+        function updateStudentListUI() {
+            // 정렬: 등록 순서 오름차순
+            const sortedList = [...studentsList].sort((a, b) => new Date(a.registeredAt) - new Date(b.registeredAt));
+
+            // 1. 학생 화면용 간단 리스트
+            const briefListContainer = document.getElementById('studentBriefList');
+            const registeredCountBadge = document.getElementById('registeredCountBadge');
+            
+            registeredCountBadge.textContent = `${sortedList.length}명`;
+
+            if (sortedList.length === 0) {
+                briefListContainer.innerHTML = `<p class="text-xs text-gray-400 py-4 text-center w-full">등록된 학생이 아직 없습니다.</p>`;
+            } else {
+                briefListContainer.innerHTML = sortedList.map(student => `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-100 text-emerald-800 text-xs font-semibold rounded-lg shadow-sm border border-emerald-200">
+                        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+                        ${student.name}
+                    </span>
+                `).join('');
+            }
+
+            // 2. 선생님 화면용 체크박스 테이블식 리스트
+            const checkboxListContainer = document.getElementById('studentCheckboxList');
+            document.getElementById('totalCount').textContent = sortedList.length;
+            document.getElementById('checkedCount').textContent = selectedStudentIds.length;
+
+            if (sortedList.length === 0) {
+                checkboxListContainer.innerHTML = `
+                    <div class="text-center py-12 text-gray-400">
+                        <i class="fa-solid fa-users-viewfinder text-4xl mb-3 text-gray-300"></i>
+                        <p class="text-sm">실시간 대기 중인 학생이 없습니다.</p>
+                        <p class="text-2xs text-gray-400 mt-1">학생들에게 주소로 접속해 이름을 등록해달라고 해주세요.</p>
+                    </div>
+                `;
+                document.getElementById('selectAllCheckbox').checked = false;
+            } else {
+                // 전체가 체크되었는지 여부 결정
+                const isAllSelected = sortedList.length > 0 && sortedList.every(s => selectedStudentIds.includes(s.id));
+                document.getElementById('selectAllCheckbox').checked = isAllSelected;
+
+                checkboxListContainer.innerHTML = sortedList.map(student => {
+                    const isChecked = selectedStudentIds.includes(student.id);
+                    return `
+                        <div class="flex items-center justify-between p-3 bg-white hover:bg-slate-50 border border-gray-100 rounded-xl shadow-2xs transition-all">
+                            <label class="flex items-center gap-3 cursor-pointer flex-grow select-none">
+                                <input type="checkbox" ${isChecked ? 'checked' : ''} 
+                                       onchange="toggleStudentSelection('${student.id}', this.checked)"
+                                       class="w-4.5 h-4.5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                                <span class="font-bold text-gray-800">${student.name}</span>
+                            </label>
+                            <button onclick="removeIndividualStudent('${student.id}')" class="text-gray-300 hover:text-red-500 p-1 transition-all" title="명단에서 삭제">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 돌림판 버튼 상태 제어
+            const spinBtn = document.getElementById('spinBtn');
+            const spinWarning = document.getElementById('spinWarning');
+            if (selectedStudentIds.length === 0) {
+                spinBtn.disabled = true;
+                spinWarning.classList.remove('invisible');
+                spinWarning.classList.add('visible');
+            } else {
+                spinBtn.disabled = false;
+                spinWarning.classList.add('invisible');
+                spinWarning.classList.remove('visible');
+            }
+        }
+
+        // 특정 학생 한명 명단에서 삭제
+        window.removeIndividualStudent = async function(studentId) {
+            const updatedList = studentsList.filter(s => s.id !== studentId);
+            const updatedSelectedIds = selectedStudentIds.filter(id => id !== studentId);
+
+            try {
+                await setDoc(getDocumentRef(), {
+                    students: updatedList,
+                    selectedIds: updatedSelectedIds
+                }, { merge: true });
+                showToast("명단에서 학생을 제거했습니다.");
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        // ----------------------------------------------------
+        // [돌림판 Canvas 렌더링 및 물리 기반 회전 엔진]
+        // ----------------------------------------------------
+        function getSelectedStudents() {
+            return studentsList.filter(s => selectedStudentIds.includes(s.id));
+        }
+
+        function drawRoulette() {
+            const selectedList = getSelectedStudents();
+            const len = selectedList.length;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const r = canvas.width / 2 - 10;
+
+            if (len === 0) {
+                // 선택 인원 없음 기본 뷰포트 그리기
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fillStyle = "#f3f4f6";
+                ctx.fill();
+                ctx.strokeStyle = "#d1d5db";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                ctx.fillStyle = "#9ca3af";
+                ctx.font = "bold 16px 'Gowun Dodum'";
+                ctx.textAlign = "center";
+                ctx.fillText("선택된 인원이 없습니다", cx, cy);
+                return;
+            }
+
+            const arcSize = (Math.PI * 2) / len;
+
+            for (let i = 0; i < len; i++) {
+                const angle = currentAngle + (i * arcSize);
+                
+                // 부채꼴 색상
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, r, angle, angle + arcSize);
+                ctx.fillStyle = sectionColors[i % sectionColors.length];
+                ctx.fill();
+                
+                // 테두리 구분선
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // 텍스트 위치 계산 및 그리기
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(angle + arcSize / 2);
+                
+                ctx.textAlign = "right";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = "#ffffff";
+                
+                // 글씨 크기는 인원수에 따라 가변 조절
+                let fontSize = 18;
+                if (len > 12) fontSize = 14;
+                if (len > 20) fontSize = 11;
+
+                ctx.font = `bold ${fontSize}px 'Gowun Dodum'`;
+                
+                // 텍스트가 너무 돌림판 가장자리나 중간 축에 부딪치지 않도록 반지름의 85% 지점 배치
+                ctx.fillText(selectedList[i].name, r * 0.85, 0);
+                ctx.restore();
+            }
+
+            // 큰 외부 원 테두리 장식
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.strokeStyle = '#4f46e5';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+        }
+
+        // 돌림판 돌리기 트리거
+        window.spinRoulette = function() {
+            if (isSpinning) return;
+            
+            const selectedList = getSelectedStudents();
+            if (selectedList.length === 0) return;
+
+            isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
+
+            // 랜덤 회전 물리값 설정 (강하고 무작위적인 스핀 생성)
+            spinAngleStart = Math.random() * 10 + 10; // 초기 스핀력
+            spinSpeed = spinAngleStart;
+            deceleration = 0.97 + (Math.random() * 0.015); // 감속 계수 (0.97 ~ 0.985 무작위성 부여)
+
+            animateSpin();
+        };
+
+        let deceleration = 0.98;
+
+        function animateSpin() {
+            if (spinSpeed < 0.01) {
+                // 회전 정지 -> 당첨 처리 완료
+                isSpinning = false;
+                cancelAnimationFrame(animationFrameId);
+                determineWinner();
+                document.getElementById('spinBtn').disabled = false;
+                return;
+            }
+
+            currentAngle += spinSpeed * (Math.PI / 180);
+            spinSpeed *= deceleration; // 서서히 감속
+
+            drawRoulette();
+            animationFrameId = requestAnimationFrame(animateSpin);
+        }
+
+        // 당첨자 분석 계산 및 통보
+        function determineWinner() {
+            const selectedList = getSelectedStudents();
+            const len = selectedList.length;
+            if (len === 0) return;
+
+            // 돌림판 바늘의 절대 물리 위치는 상단 12시 방향(각도로는 -90도, 즉 1.5 * Math.PI)
+            // 회전된 각도(currentAngle)에서 12시 방향에 정확히 물리는 인덱스를 선별합니다.
+            const needleAngle = 1.5 * Math.PI;
+            
+            // 한 칸의 라디안 각 크기
+            const arcSize = (Math.PI * 2) / len;
+            
+            // 회전 각도를 2*PI 범위 내로 정규화
+            let normalizedAngle = currentAngle % (Math.PI * 2);
+            if (normalizedAngle < 0) normalizedAngle += (Math.PI * 2);
+
+            // 바늘 각도 기준에서 누적 각도를 역산하여 몇 번째 칸인지 계산
+            let targetIndex = Math.floor((needleAngle - normalizedAngle) / arcSize);
+            while (targetIndex < 0) targetIndex += len;
+            targetIndex = targetIndex % len;
+
+            const winner = selectedList[targetIndex];
+            
+            // 모달 오픈 및 컨페티 장식 발사
+            openWinnerModal(winner.name);
+        }
+
+        // ----------------------------------------------------
+        // [당첨 모달 및 축하 연출 이펙트]
+        // ----------------------------------------------------
+        window.openWinnerModal = function(name) {
+            document.getElementById('winnerNameDisplay').textContent = name;
+            const modal = document.getElementById('winnerModal');
+            modal.classList.remove('hidden');
+
+            // 축하 폭죽 효과 발사
+            spawnConfetti();
+        };
+
+        window.closeWinnerModal = function() {
+            document.getElementById('winnerModal').classList.add('hidden');
+            document.getElementById('confettiContainer').innerHTML = "";
+        };
+
+        // 폭죽(컨페티) 효과 생성기
+        function spawnConfetti() {
+            const container = document.getElementById('confettiContainer');
+            container.innerHTML = ""; // 기존 컨페티 제거
+            const colors = ['#f43f5e', '#3b82f6', '#10b981', '#eab308', '#a855f7', '#ff7849'];
+
+            for (let i = 0; i < 60; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                
+                // 가변 디자인 요소 무작위 생성
+                const left = Math.random() * 100;
+                const size = Math.random() * 8 + 6;
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                const delay = Math.random() * 2;
+                const duration = Math.random() * 2 + 2;
+
+                confetti.style.left = `${left}vw`;
+                confetti.style.top = `-20px`;
+                confetti.style.width = `${size}px`;
+                confetti.style.height = `${size}px`;
+                confetti.style.backgroundColor = color;
+                confetti.style.animationDelay = `${delay}s`;
+                confetti.style.animationDuration = `${duration}s`;
+                
+                // 무작위 날림 형태 구성
+                confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '20%';
+
+                container.appendChild(confetti);
+            }
+        }
+
+        // ----------------------------------------------------
+        // [UI 유틸리티 토스트 경고 알림 구현]
+        // ----------------------------------------------------
+        function showToast(message, type = "info") {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            let bgColor = "bg-gray-800 text-white";
+            let icon = '<i class="fa-solid fa-circle-info"></i>';
+            if (type === "success") {
+                bgColor = "bg-emerald-600 text-white";
+                icon = '<i class="fa-solid fa-circle-check"></i>';
+            } else if (type === "warning") {
+                bgColor = "bg-amber-500 text-white";
+                icon = '<i class="fa-solid fa-triangle-exclamation"></i>';
+            } else if (type === "error") {
+                bgColor = "bg-rose-600 text-white";
+                icon = '<i class="fa-solid fa-circle-exclamation"></i>';
+            }
+
+            toast.className = `${bgColor} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 font-semibold text-sm animate-pop pointer-events-auto`;
+            toast.innerHTML = `${icon} <span>${message}</span>`;
+            
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.5s ease';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // 화면 로드 즉시 초기 휠 렌더링
+        window.onload = function() {
+            drawRoulette();
+        }
+    </script>
+</body>
+</html>
